@@ -125,12 +125,32 @@ npm run server   # backend via nodemon (auto-restarts, ignores userdata files)
 npm start        # React dev server with hot reload
 ```
 
+## clientBot_.py (automated test client)
+
+`clientBot_.py` is a GPT-powered fake user for testing the coach by self-play.
+It reads the transcript for the hardcoded user `autobot`, prompts GPT
+(via `prompts/client_prompt_template.txt`) to role-play an MBA student with a
+simple job-offer negotiation, and feeds the generated reply into
+`chatBotHandler.py` as if a human typed it. Running it in a loop
+(`while true; do python3 clientBot.py; done`, per `use.txt`) makes the client
+bot and the coach converse indefinitely — an end-to-end test of the coaching
+flow. `db.remove_last_messages(session_id)` (see `use.txt`) rewinds a test run.
+
+It's deliberately parked under the underscore name so nothing can invoke it
+accidentally — an unattended self-play loop spends OpenAI credit nonstop, and
+the server's `/auto-chat` route would otherwise let any visitor start one.
+To revive it, rename it to `clientBot.py`, and first fix two things:
+
+- Line 44 interpolates raw GPT output into a shell string
+  (`os.system(f'... "{api_response}"')`) — switch to
+  `subprocess.run(['python3', '../chatBotHandler.py', 'autobot', 'NA', api_response])`.
+- It's pinned to `gpt-4-0125-preview` — swap in a current, cheaper model.
+
 ## Known quirks
 
-- The `/auto-chat` route (and the `while true; do python3 clientBot.py; done`
-  loop in `use.txt`) call `clientBot.py`, which doesn't exist — only
-  `clientBot_.py` does. Rename/copy it if you need auto-chat. The main chat flow
-  (`/runChatBot`) doesn't use it.
+- The `/auto-chat` route (and the `while true` loop above) call
+  `clientBot.py`, which doesn't exist — only the parked `clientBot_.py` does
+  (see previous section). The main chat flow (`/runChatBot`) doesn't use it.
 - Per-user runtime files (`formData_*.json`, `chatTranscript_*.json`,
   `user-input_*.txt`) live in `ux/userdata/` and are created on first
   connection.
